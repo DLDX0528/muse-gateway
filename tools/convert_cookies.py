@@ -21,7 +21,7 @@ from pathlib import Path
 
 def keep_domain(host: str) -> bool:
     h = host.lstrip(".")
-    return h.endswith("muse.ai") or h.endswith("meta.ai") or "hatch" in h
+    return h.endswith("muse.ai") or h.endswith("meta.com") or "hatch" in h
 
 
 def main() -> int:

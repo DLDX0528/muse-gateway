@@ -40,7 +40,8 @@ muse-gateway-share/
 │   ├── opencode.example.json      ← OpenCode 接入示例
 │   └── scripts/start_gateway.cmd  ← 自带启动脚本
 └── tools/                         ← 本包新增的开箱即用工具
-    ├── convert_cookies.py         ← Cookie 转换
+    ├── fetch_cookies.py           ← 自动登录并抓取 Cookie（推荐）
+    ├── convert_cookies.py         ← Cookie 转换（手动导出时的备用）
     ├── start_gateway.ps1          ← 后台启动网关
     ├── install_autostart.ps1      ← 开机自启
     ├── verify.py                  ← 连通性冒烟测试
@@ -54,28 +55,36 @@ muse-gateway-share/
 ### 0. 前置条件
 
 - Windows 10/11，已安装 **Python 3.10+**（`python --version` 可查）。
-- 一个**已登录 muse.ai** 的浏览器（Edge / Chrome / Firefox 均可）。
+- 一个 **muse.ai 账号**（Google / Apple / 邮箱均可登录）。
 
-### 1. 导出 Cookie
+### 1. 获取 Cookie（自动登录，推荐）
 
-在已登录的浏览器里打开 https://muse.ai ，确认处于登录态，然后：
+无需任何浏览器插件，脚本会弹出一个窗口让你登录，登录完自动抓取：
+
+```powershell
+pip install playwright
+
+cd 到本目录
+python tools\fetch_cookies.py
+```
+
+脚本会打开一个 **Edge** 窗口（`channel=msedge`，用你系统里已有的 Edge，无需下载浏览器）打开 https://muse.ai ，你**在窗口里登录自己的 Muse 账号**，脚本检测到 `hatch_sess` / `hatch_vml` 会话 Cookie 后自动写入 `cookies-muse.txt` 并关闭窗口。
+
+> 依赖 `playwright` 只在第一次需要安装；`fetch_cookies.py` 会用一个干净的浏览器上下文（不读你现有浏览器的 Cookie，也不碰加密），所以登录过程和你平时开无痕窗口一样安全。没有 Edge 的用户可自行 `playwright install chromium` 并去掉脚本里的 `channel="msedge"`。
+
+#### 备用方式：手动导出 + 转换
+
+如果你更想用自己浏览器里已登录的会话：
 
 1. 安装扩展 **「Get cookies.txt LOCALLY」**（Edge / Chrome 应用商店搜索此名）。
 2. 在 muse.ai 页面点击扩展图标 → **Export** → 选 `cookies.txt`（Netscape 格式）。
-3. 记下导出文件的路径（例如 `D:\Downloads\muse.ai_cookies.txt`）。
-
-> 关键点：必须导出 **Netscape 格式**，且务必包含 `hatch_sess`、`hatch_vml` 这类会话 Cookie（它们通常带 `#HttpOnly_` 前缀，本包工具会自动处理）。
-
-### 2. 转换 Cookie
+3. 转换：
 
 ```powershell
-cd 到本目录
 python tools\convert_cookies.py "D:\Downloads\muse.ai_cookies.txt" "muse-gateway\cookies-muse.txt"
 ```
 
-输出会列出写入的每条 Cookie。只要看到 `hatch_sess`、`hatch_vml` 就对了。
-
-> 说明：浏览器导出的 `#HttpOnly_` 前缀会让网关的 `load_cookies()` 整行跳过（因为行首是 `#`），导致会话 Cookie 丢失。`convert_cookies.py` 会剥离前缀、只保留 muse 相关域名，写出干净的文件。
+> 说明：浏览器导出的 `#HttpOnly_` 前缀会让网关的 `load_cookies()` 整行跳过（行首是 `#`），导致会话 Cookie 丢失。`convert_cookies.py` 会剥离前缀、只保留 muse 相关域名，写出干净的文件。
 
 ### 3. 安装依赖
 
@@ -223,7 +232,8 @@ LiteLLM、LangChain、aider、OpenHands 等只要支持自定义 `base_url`，�
 
 | 脚本 | 用途 | 用法 |
 |---|---|---|
-| `convert_cookies.py` | 浏览器导出 → 网关格式 | `python convert_cookies.py <输入> [输出]` |
+| `fetch_cookies.py` | 自动登录并抓取 Cookie（推荐） | `python fetch_cookies.py` |
+| `convert_cookies.py` | 浏览器导出 → 网关格式（备用） | `python convert_cookies.py <输入> [输出]` |
 | `verify.py` | 冒烟测试（health/chat/tools/anthropic） | `python verify.py --key-file gateway-api-key.txt` |
 | `start_gateway.ps1` | 后台启动网关（隐藏窗口） | `powershell -File start_gateway.ps1` |
 | `install_autostart.ps1` | 开机自启（写启动文件夹 .lnk） | `powershell -File install_autostart.ps1` |
